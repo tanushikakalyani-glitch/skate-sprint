@@ -13,6 +13,8 @@
   const BASE_SPEED = 370;
   const MAX_SPEED = 760;
   const BOOST_BONUS = 210;
+  const RACE_LENGTH = 500; // meters to finish line
+  const PX_PER_METER = 14;
   const BEST_KEY = "skate_sprint_g0208_best";
 
   // UI elements
@@ -213,6 +215,39 @@
     }
   }
 
+  function triggerFinish() {
+    state = "gameover";
+    sfx.drink();
+    spawnBurst(player.x, player.y - 40, "#ffd166", 28, 300);
+    spawnBurst(player.x, player.y - 40, "#38bdf8", 22, 260);
+    spawnBurst(player.x, player.y - 40, "#ff6b4a", 18, 240);
+
+    const roundedScore = Math.floor(world.score + 500);
+    world.score = roundedScore;
+    if (roundedScore > bestScore) {
+      bestScore = roundedScore;
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+
+    const badgeEl = gameOverOverlay.querySelector(".badge");
+    const headingEl = gameOverOverlay.querySelector("h2");
+    if (badgeEl) {
+      badgeEl.textContent = "FINISH!";
+      badgeEl.classList.remove("danger");
+    }
+    if (headingEl) headingEl.textContent = "RACE COMPLETE!";
+
+    finalScore.textContent = roundedScore;
+    finalDist.textContent = `${RACE_LENGTH}m`;
+    finalSpeed.textContent = Math.round(world.topSpeedKmh) + " km/h";
+    finalBest.textContent = bestScore;
+    bestVal.textContent = bestScore;
+    updateHUD();
+
+    gameOverOverlay.hidden = false;
+    touchControls.hidden = true;
+  }
+
   function triggerGameOver() {
     state = "gameover";
     world.shake = 14;
@@ -225,6 +260,14 @@
       bestScore = roundedScore;
       localStorage.setItem(BEST_KEY, String(bestScore));
     }
+
+    const badgeEl = gameOverOverlay.querySelector(".badge");
+    const headingEl = gameOverOverlay.querySelector("h2");
+    if (badgeEl) {
+      badgeEl.textContent = "WIPEOUT!";
+      badgeEl.classList.add("danger");
+    }
+    if (headingEl) headingEl.textContent = "RUN COMPLETE";
 
     finalScore.textContent = roundedScore;
     finalDist.textContent = Math.floor(world.distance) + "m";
@@ -471,8 +514,14 @@
     const kmh = world.speed * 0.078;
     if (kmh > world.topSpeedKmh) world.topSpeedKmh = kmh;
 
-    world.distance += (world.speed * dt) / 14;
+    world.distance += (world.speed * dt) / PX_PER_METER;
     world.score += (world.speed * dt * 0.045) * world.combo;
+
+    if (world.distance >= RACE_LENGTH) {
+      world.distance = RACE_LENGTH;
+      triggerFinish();
+      return;
+    }
 
     if (world.comboTimer > 0) {
       world.comboTimer -= dt;
@@ -700,26 +749,60 @@
   }
 
   function drawTrack() {
-    // Sidewalk strip
-    ctx.fillStyle = "#4b3e66";
-    ctx.fillRect(0, GROUND_Y - 12, W, 12);
+    // Grandstand / arena wall backdrop right behind the track
+    ctx.fillStyle = "#16203a";
+    ctx.fillRect(0, GROUND_Y - 56, W, 44);
+    ctx.fillStyle = "#1f2e52";
+    for (let x = -((world.roadOffset * 1.5) % 64); x < W; x += 64) {
+      ctx.fillRect(x, GROUND_Y - 52, 56, 36);
+      // Crowd silhouettes
+      ctx.fillStyle = (Math.floor(x / 64) % 2 === 0) ? "rgba(56,189,248,0.28)" : "rgba(255,107,74,0.28)";
+      ctx.fillRect(x + 8, GROUND_Y - 46, 10, 6);
+      ctx.fillRect(x + 24, GROUND_Y - 44, 10, 6);
+      ctx.fillRect(x + 40, GROUND_Y - 48, 10, 6);
+      ctx.fillStyle = "#1f2e52";
+    }
 
-    // Asphalt road
+    // Top track boundary safety wall + racing curb
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(0, GROUND_Y - 16, W, 4);
+    for (let x = -((world.roadOffset) % 48); x < W; x += 48) {
+      ctx.fillStyle = "#ff6b4a";
+      ctx.fillRect(x, GROUND_Y - 12, 24, 12);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(x + 24, GROUND_Y - 12, 24, 12);
+    }
+
+    // Asphalt / polished skate track surface
     const roadGrad = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-    roadGrad.addColorStop(0, "#242234");
-    roadGrad.addColorStop(1, "#12101d");
+    roadGrad.addColorStop(0, "#1f2a44");
+    roadGrad.addColorStop(0.55, "#172036");
+    roadGrad.addColorStop(1, "#0d1424");
     ctx.fillStyle = roadGrad;
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
 
-    // Curb neon line
-    ctx.fillStyle = "#2de2e6";
+    // Top & bottom neon lane boundaries
+    ctx.fillStyle = "#38bdf8";
     ctx.fillRect(0, GROUND_Y, W, 3);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.7)";
+    ctx.fillRect(0, H - 14, W, 3);
+
+    // Bottom racing curb
+    for (let x = -((world.roadOffset) % 64); x < W; x += 64) {
+      ctx.fillStyle = "#ff6b4a";
+      ctx.fillRect(x, H - 11, 32, 11);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(x + 32, H - 11, 32, 11);
+    }
 
     // Dashed lane markings
     ctx.fillStyle = "rgba(255, 209, 102, 0.55)";
     for (let x = -world.roadOffset; x < W; x += 80) {
       ctx.fillRect(x, GROUND_Y + 42, 42, 6);
     }
+
+    // Starting line, finish line & distance markers
+    drawRaceLinesAndMarkers();
 
     // Subtle speed lines when boosting
     if (state === "playing" && player.boosting) {
@@ -733,6 +816,71 @@
         ctx.lineTo(lx + 90, ly);
         ctx.stroke();
       }
+    }
+  }
+
+  function drawCheckeredBanner(x, label, color) {
+    // Gantry pillar behind track
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(x - 4, GROUND_Y - 165, 8, 165);
+    // Overhead banner sign
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x - 48, GROUND_Y - 178, 96, 30);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 48, GROUND_Y - 178, 96, 30);
+    ctx.fillStyle = color;
+    ctx.font = "900 16px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, x, GROUND_Y - 157);
+
+    // Checkered stripe across track surface
+    const rows = 2;
+    const cols = 10;
+    const cellW = 14;
+    const cellH = (H - 14 - GROUND_Y) / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#0f172a";
+        ctx.fillRect(
+          x - (cellW * cols) / 2 + c * cellW,
+          GROUND_Y + r * cellH,
+          cellW,
+          cellH
+        );
+      }
+    }
+  }
+
+  function drawRaceLinesAndMarkers() {
+    // Starting line at 0m
+    const startX = player.x + (0 - world.distance) * PX_PER_METER;
+    if (startX > -120 && startX < W + 120) {
+      drawCheckeredBanner(startX, "START", "#38bdf8");
+    }
+
+    // Distance markers every 100m
+    ctx.textAlign = "center";
+    for (let m = 100; m < RACE_LENGTH; m += 100) {
+      const mx = player.x + (m - world.distance) * PX_PER_METER;
+      if (mx > -60 && mx < W + 60) {
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(mx - 2, GROUND_Y - 46, 4, 34);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(mx - 24, GROUND_Y - 64, 48, 20);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mx - 24, GROUND_Y - 64, 48, 20);
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "800 11px system-ui, sans-serif";
+        ctx.fillText(`${m}m`, mx, GROUND_Y - 50);
+      }
+    }
+
+    // Finish line at RACE_LENGTH
+    const finishX = player.x + (RACE_LENGTH - world.distance) * PX_PER_METER;
+    if (finishX > -120 && finishX < W + 120) {
+      drawCheckeredBanner(finishX, "FINISH", "#ffd166");
     }
   }
 
