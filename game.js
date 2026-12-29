@@ -695,20 +695,25 @@
 
     // Balance mechanic: speed, boost, grinding & movement sway balance; Q/E corrects it
     const speedFactor = (world.speed - BASE_SPEED * 0.65) / (MAX_SPEED - BASE_SPEED * 0.65);
-    const swayStrength = 18 + Math.max(0, speedFactor) * 44 + (player.boosting ? 28 : 0) + (player.grinding ? 36 : 0);
-    const swayWave = Math.sin(world.elapsed * (player.grinding ? 5.2 : 2.6)) * swayStrength;
+    const levelSwayBoost = currentLevel === 2 ? (isNarrowSection() ? 32 : 18) : 0;
+    const swayStrength = 18 + Math.max(0, speedFactor) * 44 + (player.boosting ? 28 : 0) + (player.grinding ? 36 : 0) + levelSwayBoost;
+    const swayFreq = currentLevel === 2 ? (player.grinding ? 5.8 : 3.4) : (player.grinding ? 5.2 : 2.6);
+    const swayWave = Math.sin(world.elapsed * swayFreq) * swayStrength;
     player.balanceVel += swayWave * dt * 0.65;
 
     // Movement slightly nudges balance
-    if (moveDir !== 0) player.balanceVel += moveDir * 32 * dt;
+    if (moveDir !== 0) player.balanceVel += moveDir * (currentLevel === 2 ? 40 : 32) * dt;
 
     // Player balance correction with Q (lean left) / E (lean right)
     const correctInput = (keys.leanRight ? 1 : 0) - (keys.leanLeft ? 1 : 0);
     if (correctInput !== 0) {
-      player.balanceVel += correctInput * 240 * dt;
+      const opposingLean = Math.sign(player.balance) !== 0 && correctInput === -Math.sign(player.balance);
+      const corrPower = currentLevel === 2 ? (opposingLean ? 275 : 220) : 240;
+      player.balanceVel += correctInput * corrPower * dt;
     } else {
       // Gentle natural damping when not boosting/grinding
-      player.balanceVel -= player.balance * (player.grinding ? 0.25 : 0.7) * dt;
+      const damp = currentLevel === 2 ? 0.35 : (player.grinding ? 0.25 : 0.7);
+      player.balanceVel -= player.balance * damp * dt;
     }
 
     player.balanceVel *= Math.pow(0.28, dt);
@@ -1495,6 +1500,37 @@
     drawObstacles();
     drawSkater();
     drawParticlesAndPopups();
+
+    // Balance warning overlay when close to losing control
+    if (state === "playing" && Math.abs(player.balance) >= 68) {
+      const pulse = 0.55 + Math.sin(world.elapsed * 16) * 0.45;
+      const fixKey = player.balance > 0 ? "Q" : "E";
+      const label = `⚠ BALANCE! PRESS ${fixKey}`;
+
+      // Subtle red edge glow when critical
+      if (Math.abs(player.balance) >= 78) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 107, 74, ${0.35 + pulse * 0.35})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+        ctx.restore();
+      }
+
+      // Floating directional warning pill above the skater
+      ctx.save();
+      ctx.globalAlpha = 0.7 + pulse * 0.3;
+      const wx = Math.max(95, Math.min(W - 95, player.x));
+      const wy = Math.max(88, player.y - 104);
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.roundRect(wx - 82, wy - 14, 164, 24, 999);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "900 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, wx, wy + 2);
+      ctx.restore();
+    }
 
     // Level 1 / Level 2 on-screen banner (top-center of canvas)
     if (state === "playing") {
