@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>skate sprint(G0208)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas" width="960" height="540" aria-label="skate sprint(G0208) game canvas"></canvas>
+
+    <!-- HUD -->
+    <div class="hud" id="hud" hidden>
+      <div class="hud-group">
+        <div class="hud-card">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value" id="scoreVal">0</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">DIST</span>
+          <span class="hud-value" id="distVal">0m</span>
+        </div>
+        <div class="hud-card combo-card" id="comboCard" hidden>
+          <span class="hud-label">COMBO</span>
+          <span class="hud-value" id="comboVal">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-card boost-card">
+          <span class="hud-label">BOOST</span>
+          <div class="boost-track">
+            <div class="boost-fill" id="boostFill"></div>
+          </div>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">BEST</span>
+          <span class="hud-value" id="bestVal">0</span>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="pauseBtn" title="Pause (P)" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div class="overlay" id="titleOverlay">
+      <div class="panel">
+        <div class="badge">2D SPORTS ARCADE</div>
+        <h1>skate sprint<span>(G0208)</span></h1>
+        <p class="subtitle">Ollie barriers, duck signs, grind rails &amp; hit the sprint boost.</p>
+        <div class="controls-grid">
+          <div class="ctrl"><kbd>Space</kbd> / <kbd>↑</kbd> Jump / Double Jump</div>
+          <div class="ctrl"><kbd>↓</kbd> / <kbd>S</kbd> Duck / Fast Fall</div>
+          <div class="ctrl"><kbd>→</kbd> / <kbd>D</kbd> Sprint Boost</div>
+          <div class="ctrl"><kbd>P</kbd> Pause</div>
+        </div>
+        <button class="primary-btn" id="startBtn">PLAY SPRINT</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div class="overlay" id="pauseOverlay" hidden>
+      <div class="panel compact">
+        <h2>PAUSED</h2>
+        <div class="btn-row">
+          <button class="primary-btn" id="resumeBtn">RESUME</button>
+          <button class="secondary-btn" id="restartFromPauseBtn">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay" id="gameOverOverlay" hidden>
+      <div class="panel compact">
+        <div class="badge danger">WIPEOUT!</div>
+        <h2>RUN COMPLETE</h2>
+        <div class="stats-grid">
+          <div class="stat">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-value" id="finalScore">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">DISTANCE</span>
+            <span class="stat-value" id="finalDist">0m</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">TOP SPEED</span>
+            <span class="stat-value" id="finalSpeed">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">BEST</span>
+            <span class="stat-value accent" id="finalBest">0</span>
+          </div>
+        </div>
+        <button class="primary-btn" id="retryBtn">SPRINT AGAIN</button>
+        <p class="hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to restart</p>
+      </div>
+    </div>
+
+    <!-- Touch Controls (shown on coarse pointers) -->
+    <div class="touch-controls" id="touchControls" hidden>
+      <button class="touch-btn" id="touchDuck" aria-label="Duck">▼</button>
+      <button class="touch-btn boost" id="touchBoost" aria-label="Boost">⚡</button>
+      <button class="touch-btn jump" id="touchJump" aria-label="Jump">▲</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
