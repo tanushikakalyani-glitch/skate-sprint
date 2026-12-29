@@ -399,7 +399,31 @@
       return;
     }
 
-    if (roll < 0.42) {
+    if (currentLevel === 2 && roll >= 0.62 && roll < 0.8) {
+      // Dynamic moving barrier oscillating vertically in Level 2
+      obstacles.push({
+        kind: "moving_barrier",
+        x,
+        baseY: GROUND_Y - 76,
+        y: GROUND_Y - 76,
+        w: 44,
+        h: 48,
+        amp: 34,
+        freq: 3.1,
+        phase: Math.random() * Math.PI * 2,
+      });
+    } else if (currentLevel === 2 && roll >= 0.8 && roll < 0.94) {
+      // Dynamic sweeper rolling horizontally across the track in Level 2
+      obstacles.push({
+        kind: "sweeper",
+        x,
+        y: GROUND_Y - 38,
+        w: 38,
+        h: 38,
+        speedOffset: 110,
+        phase: Math.random() * Math.PI * 2,
+      });
+    } else if (roll < 0.42) {
       // Cone (low jump)
       obstacles.push({
         kind: "cone",
@@ -753,6 +777,13 @@
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.x -= world.speed * dt;
+      if (o.kind === "moving_barrier") {
+        o.phase += o.freq * dt;
+        o.y = Math.min(GROUND_Y - o.h, o.baseY + Math.sin(o.phase) * o.amp);
+      } else if (o.kind === "sweeper") {
+        o.phase += 4.2 * dt;
+        o.x -= Math.cos(o.phase) * o.speedOffset * dt;
+      }
       if (o.kind === "ramp") {
         // Ride up ramp slope and launch cleanly into the air
         if (
@@ -1134,6 +1165,32 @@
         ctx.stroke();
         ctx.fillStyle = "#ffd166";
         ctx.fillRect(o.x + o.w - 14, o.y + 8, 6, o.h - 8);
+      } else if (o.kind === "moving_barrier") {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeStyle = "#ff6b4a";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(o.x + 2, o.y + 2, o.w - 4, o.h - 4);
+        ctx.fillStyle = "#ff6b4a";
+        for (let sy = 6; sy < o.h - 6; sy += 12) {
+          ctx.fillRect(o.x + 6, o.y + sy, o.w - 12, 5);
+        }
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(o.x + o.w / 2, o.y + o.h / 2, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (o.kind === "sweeper") {
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(o.x + o.w / 2, o.y + o.h / 2, o.w / 2 - 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(o.x + o.w / 2, o.y + o.h / 2, 7, 0, Math.PI * 2);
+        ctx.fill();
       } else if (o.kind === "overhead") {
         // Vertical poles going up out of view
         ctx.fillStyle = "#475569";
