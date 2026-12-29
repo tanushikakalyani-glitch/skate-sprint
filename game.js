@@ -1352,21 +1352,35 @@
     drawSkater();
     drawParticlesAndPopups();
 
-    // Level 1 section indicator banner (top-center of canvas)
+    // Level 1 on-screen tutorial banner (top-center of canvas)
     if (state === "playing") {
-      const inStep1 = world.distance < LEVEL_1_SPLIT_M;
-      const title = inStep1 ? "LEVEL 1 • STEP 1: SKATING & BALANCE" : "LEVEL 1 • STEP 2: AVOID OBSTACLES";
-      const hint = inStep1
-        ? "Move with ←/→ or A/D  •  Balance with Q/E"
-        : "Jump (Space/W), Duck (↓/S), Hit Ramps & Keep Balance";
-      const accent = inStep1 ? "#38bdf8" : "#ff6b4a";
+      let title;
+      let hint;
+      let accent;
+      if (world.distance < 90) {
+        title = "TUTORIAL 1/4 • ACCELERATE";
+        hint = "Hold → / D to accelerate & boost  •  ← / A to slow down";
+        accent = "#38bdf8";
+      } else if (world.distance < LEVEL_1_SPLIT_M) {
+        title = "TUTORIAL 2/4 • MAINTAIN BALANCE";
+        hint = "Keep the BALANCE meter centered using Q (left) and E (right)";
+        accent = "#34d399";
+      } else if (world.distance < 380) {
+        title = "TUTORIAL 3/4 • AVOID OBSTACLES";
+        hint = "Jump cones/barriers (Space/W)  •  Duck signs (↓/S)  •  Ride ramps";
+        accent = "#ff6b4a";
+      } else {
+        title = "TUTORIAL 4/4 • REACH THE FINISH LINE";
+        hint = `Final sprint! Cross the checkered FINISH line at ${RACE_LENGTH}m`;
+        accent = "#ffd166";
+      }
 
       ctx.save();
-      ctx.fillStyle = "rgba(7, 17, 32, 0.72)";
+      ctx.fillStyle = "rgba(7, 17, 32, 0.78)";
       ctx.strokeStyle = accent;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(W / 2 - 210, 14, 420, 48, 12);
+      ctx.roundRect(W / 2 - 235, 14, 470, 48, 12);
       ctx.fill();
       ctx.stroke();
 
