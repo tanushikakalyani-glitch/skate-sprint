@@ -157,15 +157,25 @@
     }
   }
 
+  function getRaceLength() {
+    return currentLevel === 2 ? 750 : RACE_LENGTH;
+  }
+
+  function isNarrowSection() {
+    if (currentLevel !== 2) return false;
+    return (world.distance >= 220 && world.distance <= 380) || (world.distance >= 500 && world.distance <= 640);
+  }
+
   function resetRun() {
+    const startSpeed = currentLevel === 2 ? BASE_SPEED + 75 : BASE_SPEED;
     world = {
-      speed: BASE_SPEED,
+      speed: startSpeed,
       distance: 0,
       score: 0,
       combo: 1,
       comboTimer: 0,
-      topSpeedKmh: 28,
-      spawnTimer: 1.05,
+      topSpeedKmh: Math.round(startSpeed * 0.078),
+      spawnTimer: currentLevel === 2 ? 0.75 : 1.05,
       coinTimer: 0.7,
       roadOffset: 0,
       shake: 0,
@@ -270,7 +280,7 @@
     }
 
     finalScore.textContent = roundedScore;
-    finalDist.textContent = `${RACE_LENGTH}m`;
+    finalDist.textContent = `${getRaceLength()}m`;
     finalSpeed.textContent = Math.round(world.topSpeedKmh) + " km/h";
     finalBest.textContent = bestScore;
     bestVal.textContent = bestScore;
@@ -428,8 +438,10 @@
       });
     }
 
-    const baseGap = Math.max(0.72, 1.42 - world.elapsed * 0.006);
-    world.spawnTimer = baseGap + Math.random() * 0.48;
+    const baseGap = currentLevel === 2
+      ? Math.max(0.58, 1.12 - world.elapsed * 0.007)
+      : Math.max(0.72, 1.42 - world.elapsed * 0.006);
+    world.spawnTimer = baseGap + Math.random() * 0.42;
   }
 
   function spawnCollectible() {
@@ -546,8 +558,12 @@
     world.elapsed += dt;
 
     // Speed & Boost (progressive racing acceleration + hard speed limits)
-    const cruiseLimit = Math.min(MAX_SPEED, BASE_SPEED + world.elapsed * 12.5 + world.distance * 0.18);
-    const hardLimit = MAX_SPEED + BOOST_BONUS;
+    const levelSpeedBonus = currentLevel === 2 ? 90 : 0;
+    const cruiseLimit = Math.min(
+      MAX_SPEED + levelSpeedBonus,
+      BASE_SPEED + (currentLevel === 2 ? 75 : 0) + world.elapsed * (currentLevel === 2 ? 15.5 : 12.5) + world.distance * 0.18
+    );
+    const hardLimit = MAX_SPEED + levelSpeedBonus + BOOST_BONUS;
     player.boosting = keys.boost && player.boost > 2;
     if (player.boosting) {
       player.boost = Math.max(0, player.boost - 34 * dt);
@@ -580,8 +596,8 @@
     world.distance += (world.speed * dt) / PX_PER_METER;
     world.score += (world.speed * dt * 0.045) * world.combo;
 
-    if (world.distance >= RACE_LENGTH) {
-      world.distance = RACE_LENGTH;
+    if (world.distance >= getRaceLength()) {
+      world.distance = getRaceLength();
       triggerFinish();
       return;
     }
@@ -958,6 +974,16 @@
       ctx.fillRect(x, GROUND_Y + 42, 42, 6);
     }
 
+    // Level 2 narrow track shoulders (visual squeeze)
+    if (isNarrowSection()) {
+      ctx.fillStyle = "rgba(255, 107, 74, 0.28)";
+      ctx.fillRect(0, GROUND_Y, W, 16);
+      ctx.fillRect(0, H - 30, W, 16);
+      ctx.fillStyle = "#ff6b4a";
+      ctx.fillRect(0, GROUND_Y + 15, W, 3);
+      ctx.fillRect(0, H - 32, W, 3);
+    }
+
     // Starting line, finish line & distance markers
     drawRaceLinesAndMarkers();
 
@@ -1017,14 +1043,17 @@
     }
 
     // Level 1 Section 2 boundary marker at 180m
-    const splitX = player.x + (LEVEL_1_SPLIT_M - world.distance) * PX_PER_METER;
-    if (splitX > -120 && splitX < W + 120) {
-      drawCheckeredBanner(splitX, "STEP 2", "#ff6b4a");
+    if (currentLevel === 1) {
+      const splitX = player.x + (LEVEL_1_SPLIT_M - world.distance) * PX_PER_METER;
+      if (splitX > -120 && splitX < W + 120) {
+        drawCheckeredBanner(splitX, "STEP 2", "#ff6b4a");
+      }
     }
 
     // Distance markers every 100m
+    const totalLen = getRaceLength();
     ctx.textAlign = "center";
-    for (let m = 100; m < RACE_LENGTH; m += 100) {
+    for (let m = 100; m < totalLen; m += 100) {
       const mx = player.x + (m - world.distance) * PX_PER_METER;
       if (mx > -60 && mx < W + 60) {
         ctx.fillStyle = "#64748b";
@@ -1040,8 +1069,8 @@
       }
     }
 
-    // Finish line at RACE_LENGTH
-    const finishX = player.x + (RACE_LENGTH - world.distance) * PX_PER_METER;
+    // Finish line at totalLen
+    const finishX = player.x + (totalLen - world.distance) * PX_PER_METER;
     if (finishX > -120 && finishX < W + 120) {
       drawCheckeredBanner(finishX, "FINISH", "#ffd166");
     }
@@ -1365,12 +1394,22 @@
     drawSkater();
     drawParticlesAndPopups();
 
-    // Level 1 on-screen tutorial banner (top-center of canvas)
+    // Level 1 / Level 2 on-screen banner (top-center of canvas)
     if (state === "playing") {
       let title;
       let hint;
       let accent;
-      if (world.distance < 90) {
+      if (currentLevel === 2) {
+        if (isNarrowSection()) {
+          title = "LEVEL 2 • NARROW TRACK SECTION";
+          hint = "Stay steady! High speed & tight lane — use Q / E to balance";
+          accent = "#ff6b4a";
+        } else {
+          title = "LEVEL 2 • PRO CIRCUIT (750m)";
+          hint = "Faster pace, tighter obstacles — keep your balance to finish!";
+          accent = "#ffd166";
+        }
+      } else if (world.distance < 90) {
         title = "TUTORIAL 1/4 • ACCELERATE";
         hint = "Hold → / D to accelerate & boost  •  ← / A to slow down";
         accent = "#38bdf8";
