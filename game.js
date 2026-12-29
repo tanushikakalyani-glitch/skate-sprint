@@ -180,6 +180,11 @@
       roadOffset: 0,
       shake: 0,
       elapsed: 0,
+      // Level 2 simultaneous targets
+      gates: currentLevel === 2 ? [200, 400, 600] : [],
+      gatesPassed: 0,
+      balanceSamples: 0,
+      balanceGoodSamples: 0,
     };
 
     player = {
@@ -263,13 +268,26 @@
       localStorage.setItem(BEST_KEY, String(bestScore));
     }
 
+    const balancePct = world.balanceSamples > 0
+      ? Math.round((world.balanceGoodSamples / world.balanceSamples) * 100)
+      : 100;
+    const targetsMet = currentLevel !== 2 || (world.gatesPassed >= world.gates.length && balancePct >= 60);
+
     const badgeEl = gameOverOverlay.querySelector(".badge");
     const headingEl = gameOverOverlay.querySelector("h2");
-    if (badgeEl) {
-      badgeEl.textContent = `LEVEL ${currentLevel} CLEARED!`;
-      badgeEl.classList.remove("danger");
+    if (targetsMet) {
+      if (badgeEl) {
+        badgeEl.textContent = `LEVEL ${currentLevel} CLEARED!`;
+        badgeEl.classList.remove("danger");
+      }
+      if (headingEl) headingEl.textContent = `LEVEL ${currentLevel} COMPLETED`;
+    } else {
+      if (badgeEl) {
+        badgeEl.textContent = "TARGETS MISSED";
+        badgeEl.classList.add("danger");
+      }
+      if (headingEl) headingEl.textContent = `GATES ${world.gatesPassed}/${world.gates.length} • BAL ${balancePct}%`;
     }
-    if (headingEl) headingEl.textContent = `LEVEL ${currentLevel} COMPLETED`;
 
     if (nextLevelBtn) {
       nextLevelBtn.hidden = currentLevel >= 2;
@@ -619,6 +637,21 @@
 
     world.distance += (world.speed * dt) / PX_PER_METER;
     world.score += (world.speed * dt * 0.045) * world.combo;
+
+    // Level 2 simultaneous targets: track balance stability & checkpoint gates
+    if (currentLevel === 2) {
+      world.balanceSamples += dt;
+      if (Math.abs(player.balance) <= 60) {
+        world.balanceGoodSamples += dt;
+      }
+      while (world.gatesPassed < world.gates.length && world.distance >= world.gates[world.gatesPassed]) {
+        world.gatesPassed += 1;
+        sfx.coin();
+        spawnBurst(player.x, player.y - 45, "#34d399", 14, 180);
+        addPopup(player.x, player.y - 90, `GATE ${world.gatesPassed}/${world.gates.length}!`, "#34d399");
+        world.score += 150;
+      }
+    }
 
     if (world.distance >= getRaceLength()) {
       world.distance = getRaceLength();
@@ -1081,6 +1114,18 @@
       }
     }
 
+    // Level 2 checkpoint gates
+    if (currentLevel === 2) {
+      for (let i = 0; i < world.gates.length; i++) {
+        const gm = world.gates[i];
+        const gx = player.x + (gm - world.distance) * PX_PER_METER;
+        if (gx > -120 && gx < W + 120) {
+          const passed = i < world.gatesPassed;
+          drawCheckeredBanner(gx, passed ? "PASSED" : `GATE ${i + 1}`, passed ? "#34d399" : "#22d3ee");
+        }
+      }
+    }
+
     // Distance markers every 100m
     const totalLen = getRaceLength();
     ctx.textAlign = "center";
@@ -1457,14 +1502,19 @@
       let hint;
       let accent;
       if (currentLevel === 2) {
+        const balPct = world.balanceSamples > 0
+          ? Math.round((world.balanceGoodSamples / world.balanceSamples) * 100)
+          : 100;
+        const gateText = `Gates: ${world.gatesPassed}/${world.gates.length}`;
+        const balText = `Balance: ${balPct}% (need 60%)`;
         if (isNarrowSection()) {
           title = "LEVEL 2 • NARROW TRACK SECTION";
-          hint = "Stay steady! High speed & tight lane — use Q / E to balance";
+          hint = `${gateText}  •  ${balText}  •  Use Q / E`;
           accent = "#ff6b4a";
         } else {
-          title = "LEVEL 2 • PRO CIRCUIT (750m)";
-          hint = "Faster pace, tighter obstacles — keep your balance to finish!";
-          accent = "#ffd166";
+          title = "LEVEL 2 • DUAL TARGETS";
+          hint = `${gateText}  •  ${balText}`;
+          accent = (balPct >= 60) ? "#34d399" : "#ffd166";
         }
       } else if (world.distance < 90) {
         title = "TUTORIAL 1/4 • ACCELERATE";
