@@ -41,6 +41,7 @@
   const resumeBtn = document.getElementById("resumeBtn");
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
   const retryBtn = document.getElementById("retryBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const muteBtn = document.getElementById("muteBtn");
   const barStartBtn = document.getElementById("barStartBtn");
@@ -99,6 +100,7 @@
 
   // State
   let state = "title"; // title | playing | paused | gameover
+  let currentLevel = 1;
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestVal.textContent = bestScore;
 
@@ -254,10 +256,18 @@
     const badgeEl = gameOverOverlay.querySelector(".badge");
     const headingEl = gameOverOverlay.querySelector("h2");
     if (badgeEl) {
-      badgeEl.textContent = "FINISH!";
+      badgeEl.textContent = `LEVEL ${currentLevel} CLEARED!`;
       badgeEl.classList.remove("danger");
     }
-    if (headingEl) headingEl.textContent = "RACE COMPLETE!";
+    if (headingEl) headingEl.textContent = `LEVEL ${currentLevel} COMPLETED`;
+
+    if (nextLevelBtn) {
+      nextLevelBtn.hidden = currentLevel >= 2;
+      nextLevelBtn.textContent = "CONTINUE TO LEVEL 2";
+    }
+    if (retryBtn) {
+      retryBtn.className = currentLevel < 2 ? "secondary-btn" : "primary-btn";
+    }
 
     finalScore.textContent = roundedScore;
     finalDist.textContent = `${RACE_LENGTH}m`;
@@ -290,6 +300,8 @@
       badgeEl.classList.add("danger");
     }
     if (headingEl) headingEl.textContent = "RUN COMPLETE";
+    if (nextLevelBtn) nextLevelBtn.hidden = true;
+    if (retryBtn) retryBtn.className = "primary-btn";
 
     finalScore.textContent = roundedScore;
     finalDist.textContent = Math.floor(world.distance) + "m";
@@ -701,7 +713,8 @@
     }
 
     // Spawn timers (Level 1 Section 1 is obstacle-free for learning skating & balance)
-    if (world.distance >= LEVEL_1_SPLIT_M) {
+    const obstacleStartM = currentLevel === 1 ? LEVEL_1_SPLIT_M : 40;
+    if (world.distance >= obstacleStartM) {
       world.spawnTimer -= dt;
       if (world.spawnTimer <= 0) spawnHazard();
     }
@@ -1444,8 +1457,17 @@
   });
 
   // Buttons
-  startBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => {
+    currentLevel = 1;
+    startGame();
+  });
   retryBtn.addEventListener("click", startGame);
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => {
+      currentLevel = 2;
+      startGame();
+    });
+  }
   barStartBtn.addEventListener("click", () => {
     if (state === "paused") {
       togglePause();
