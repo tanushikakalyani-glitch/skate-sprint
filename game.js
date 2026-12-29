@@ -16,7 +16,6 @@
   const BEST_KEY = "skate_sprint_g0208_best";
 
   // UI elements
-  const hud = document.getElementById("hud");
   const scoreVal = document.getElementById("scoreVal");
   const distVal = document.getElementById("distVal");
   const comboCard = document.getElementById("comboCard");
@@ -39,6 +38,8 @@
   const retryBtn = document.getElementById("retryBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const muteBtn = document.getElementById("muteBtn");
+  const barStartBtn = document.getElementById("barStartBtn");
+  const barRestartBtn = document.getElementById("barRestartBtn");
 
   const touchControls = document.getElementById("touchControls");
   const touchDuck = document.getElementById("touchDuck");
@@ -196,7 +197,6 @@
     titleOverlay.hidden = true;
     pauseOverlay.hidden = true;
     gameOverOverlay.hidden = true;
-    hud.hidden = false;
     if (window.matchMedia("(pointer: coarse)").matches) {
       touchControls.hidden = false;
     }
@@ -1008,6 +1008,14 @@
   // Buttons
   startBtn.addEventListener("click", startGame);
   retryBtn.addEventListener("click", startGame);
+  barStartBtn.addEventListener("click", () => {
+    if (state === "paused") {
+      togglePause();
+    } else if (state !== "playing") {
+      startGame();
+    }
+  });
+  barRestartBtn.addEventListener("click", startGame);
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
