@@ -752,6 +752,11 @@
       return;
     }
 
+    // Award points for maintaining steady balance
+    if (Math.abs(player.balance) <= 35) {
+      world.score += 18 * dt * world.combo;
+    }
+
     const baseTilt = player.grinding ? -0.06 : player.boosting ? 0.14 : player.ducking ? 0.08 : 0;
     const balanceTilt = (player.balance / 100) * 0.28;
     const targetTilt = baseTilt + balanceTilt;
@@ -877,8 +882,9 @@
           h: o.h - 6,
         };
         if (player.invuln <= 0 && rectOverlap(pBox, oBox)) {
-          // Collision consequences: reduce speed, knock balance, visual feedback
+          // Collision consequences: deduct points, reduce speed, knock balance
           player.invuln = 0.85;
+          world.score = Math.max(0, world.score - 100);
           world.speed = Math.max(BASE_SPEED * 0.6, world.speed * 0.68);
           world.combo = 1;
           world.comboTimer = 0;
@@ -891,7 +897,7 @@
           player.balanceVel += dir * 65;
 
           spawnBurst(player.x, player.y - 26, "#ff6b4a", 16, 200);
-          addPopup(player.x, player.y - 82, "HIT! -BALANCE", "#ff6b4a");
+          addPopup(player.x, player.y - 82, "HIT! -100", "#ff6b4a");
 
           if (Math.abs(player.balance) >= 100) {
             player.balance = Math.sign(player.balance) * 100;
@@ -899,6 +905,13 @@
             return;
           }
         }
+      }
+      // Award points for cleanly avoiding an obstacle
+      if (o.kind !== "ramp" && !o.passed && o.x + o.w < player.x - 16) {
+        o.passed = true;
+        const dodgePts = Math.round(40 * world.combo);
+        world.score += dodgePts;
+        addPopup(player.x, player.y - 76, `DODGE +${dodgePts}`, "#34d399");
       }
       if (o.x + o.w < -40) {
         obstacles.splice(i, 1);
