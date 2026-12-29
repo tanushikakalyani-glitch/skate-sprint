@@ -14,6 +14,7 @@
   const MAX_SPEED = 760;
   const BOOST_BONUS = 210;
   const RACE_LENGTH = 500; // meters to finish line
+  const LEVEL_1_SPLIT_M = 180; // Section 1: Skating & Balance (0-180m), Section 2: Obstacles (180-500m)
   const PX_PER_METER = 14;
   const BEST_KEY = "skate_sprint_g0208_best";
 
@@ -699,9 +700,11 @@
       player.jumpsLeft = 2;
     }
 
-    // Spawn timers
-    world.spawnTimer -= dt;
-    if (world.spawnTimer <= 0) spawnHazard();
+    // Spawn timers (Level 1 Section 1 is obstacle-free for learning skating & balance)
+    if (world.distance >= LEVEL_1_SPLIT_M) {
+      world.spawnTimer -= dt;
+      if (world.spawnTimer <= 0) spawnHazard();
+    }
 
     world.coinTimer -= dt;
     if (world.coinTimer <= 0) spawnCollectible();
@@ -998,6 +1001,12 @@
     const startX = player.x + (0 - world.distance) * PX_PER_METER;
     if (startX > -120 && startX < W + 120) {
       drawCheckeredBanner(startX, "START", "#38bdf8");
+    }
+
+    // Level 1 Section 2 boundary marker at 180m
+    const splitX = player.x + (LEVEL_1_SPLIT_M - world.distance) * PX_PER_METER;
+    if (splitX > -120 && splitX < W + 120) {
+      drawCheckeredBanner(splitX, "STEP 2", "#ff6b4a");
     }
 
     // Distance markers every 100m
@@ -1342,6 +1351,35 @@
     drawObstacles();
     drawSkater();
     drawParticlesAndPopups();
+
+    // Level 1 section indicator banner (top-center of canvas)
+    if (state === "playing") {
+      const inStep1 = world.distance < LEVEL_1_SPLIT_M;
+      const title = inStep1 ? "LEVEL 1 • STEP 1: SKATING & BALANCE" : "LEVEL 1 • STEP 2: AVOID OBSTACLES";
+      const hint = inStep1
+        ? "Move with ←/→ or A/D  •  Balance with Q/E"
+        : "Jump (Space/W), Duck (↓/S), Hit Ramps & Keep Balance";
+      const accent = inStep1 ? "#38bdf8" : "#ff6b4a";
+
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 17, 32, 0.72)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 210, 14, 420, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = accent;
+      ctx.font = "900 13px system-ui, sans-serif";
+      ctx.fillText(title, W / 2, 34);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(hint, W / 2, 52);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
