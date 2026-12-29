@@ -280,17 +280,28 @@
     const badgeEl = gameOverOverlay.querySelector(".badge");
     const headingEl = gameOverOverlay.querySelector("h2");
     if (targetsMet) {
-      if (badgeEl) {
-        badgeEl.textContent = `LEVEL ${currentLevel} CLEARED!`;
-        badgeEl.classList.remove("danger");
+      if (currentLevel >= 2) {
+        if (badgeEl) {
+          badgeEl.textContent = "VICTORY!";
+          badgeEl.classList.remove("danger");
+        }
+        if (headingEl) headingEl.textContent = "YOU WIN!";
+        if (retryBtn) retryBtn.textContent = "PLAY AGAIN";
+      } else {
+        if (badgeEl) {
+          badgeEl.textContent = `LEVEL ${currentLevel} CLEARED!`;
+          badgeEl.classList.remove("danger");
+        }
+        if (headingEl) headingEl.textContent = `LEVEL ${currentLevel} COMPLETED`;
+        if (retryBtn) retryBtn.textContent = "RESTART RACE";
       }
-      if (headingEl) headingEl.textContent = `LEVEL ${currentLevel} COMPLETED`;
     } else {
       if (badgeEl) {
         badgeEl.textContent = "TARGETS MISSED";
         badgeEl.classList.add("danger");
       }
       if (headingEl) headingEl.textContent = `GATES ${world.gatesPassed}/${world.gates.length} • BAL ${balancePct}%`;
+      if (retryBtn) retryBtn.textContent = "RESTART RACE";
     }
 
     if (nextLevelBtn) {
@@ -1682,7 +1693,10 @@
     currentLevel = 1;
     startGame();
   });
-  retryBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", () => {
+    if (retryBtn.textContent === "PLAY AGAIN") currentLevel = 1;
+    startGame();
+  });
   if (nextLevelBtn) {
     nextLevelBtn.addEventListener("click", () => {
       currentLevel = 2;
@@ -1696,7 +1710,10 @@
       startGame();
     }
   });
-  barRestartBtn.addEventListener("click", startGame);
+  barRestartBtn.addEventListener("click", () => {
+    currentLevel = 1;
+    startGame();
+  });
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
