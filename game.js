@@ -100,6 +100,7 @@
   bestVal.textContent = bestScore;
 
   const keys = {
+    left: false,
     duck: false,
     boost: false,
   };
@@ -165,12 +166,24 @@
     };
 
     player = {
+      // Position
       x: 175,
       y: GROUND_Y,
+      minX: 110,
+      maxX: 340,
+      // Velocity & movement properties
+      vx: 0,
       vy: 0,
-      w: 44,
-      h: 64,
-      duckH: 36,
+      speed: BASE_SPEED,
+      moveAccel: 920,
+      moveFriction: 7,
+      jumpStrength: JUMP_VEL,
+      doubleJumpStrength: DOUBLE_JUMP_VEL,
+      // Dimensions
+      w: 48,
+      h: 72,
+      duckH: 40,
+      // State flags
       grounded: true,
       grinding: false,
       ducking: false,
@@ -178,7 +191,9 @@
       coyoteTimer: 0,
       boost: 100,
       boosting: false,
+      // Animation properties
       wheelAngle: 0,
+      pushPhase: 0,
       tilt: 0,
       invuln: 0,
       grindSfxTimer: 0,
@@ -529,7 +544,21 @@
     }
 
     // Player physics
+    player.speed = world.speed;
     player.ducking = keys.duck && (player.grounded || player.grinding);
+
+    // Horizontal skater positioning (subtle forward/back control on track)
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.boost) moveDir += 1;
+    if (moveDir !== 0) {
+      player.vx += moveDir * player.moveAccel * dt;
+      player.vx = Math.max(-240, Math.min(240, player.vx));
+    } else {
+      player.vx -= player.vx * Math.min(1, player.moveFriction * dt);
+    }
+    player.x = Math.max(player.minX, Math.min(player.maxX, player.x + player.vx * dt));
+
     const prevY = player.y;
     if (!player.grounded && !player.grinding) {
       const grav = keys.duck ? GRAVITY * 1.9 : GRAVITY;
@@ -540,8 +569,10 @@
       player.coyoteTimer = 0.09;
     }
 
-    player.wheelAngle += world.speed * 0.045 * dt;
-    player.tilt += (0 - player.tilt) * Math.min(1, dt * 10);
+    player.wheelAngle += world.speed * 0.048 * dt;
+    player.pushPhase += (world.speed * 0.018) * dt;
+    const targetTilt = player.grinding ? -0.06 : player.boosting ? 0.14 : player.ducking ? 0.08 : 0;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
 
     // Rail landing & grinding
     let onRail = false;
@@ -982,100 +1013,166 @@
     ctx.save();
     ctx.translate(player.x, player.y);
 
-    // Contact shadow on ground
+    // Ground contact shadow
     if (player.y < GROUND_Y) {
-      const scale = Math.max(0.25, 1 - (GROUND_Y - player.y) / 280);
+      const scale = Math.max(0.28, 1 - (GROUND_Y - player.y) / 280);
       ctx.save();
       ctx.translate(0, GROUND_Y - player.y);
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
       ctx.beginPath();
-      ctx.ellipse(0, 2, 26 * scale, 6 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, 28 * scale, 6 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 28, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.rotate(player.tilt);
 
-    // Skateboard deck
-    ctx.fillStyle = "#ff6b4a";
-    ctx.beginPath();
-    ctx.roundRect(-24, -12, 48, 7, 4);
-    ctx.fill();
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(-16, -13, 32, 3);
+    // Soft visibility halo when boosting or grinding
+    if (player.boosting || player.grinding) {
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = player.grinding ? "#ffd166" : "#22d3ee";
+      ctx.beginPath();
+      ctx.ellipse(0, -34, 34, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    // Wheels
+    // Skateboard deck with curved nose/tail
+    ctx.fillStyle = "#ff6b4a";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-29, -14);
+    ctx.quadraticCurveTo(-24, -10, -16, -10);
+    ctx.lineTo(16, -10);
+    ctx.quadraticCurveTo(24, -10, 29, -14);
+    ctx.lineTo(27, -18);
+    ctx.quadraticCurveTo(22, -14, 15, -14);
+    ctx.lineTo(-15, -14);
+    ctx.quadraticCurveTo(-22, -14, -27, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Grip tape stripe
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-16, -14.5, 32, 2.5);
+
+    // Trucks
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(-17, -10, 6, 4);
+    ctx.fillRect(11, -10, 6, 4);
+
+    // Spinning wheels
     const wheelXs = [-14, 14];
     for (const wx of wheelXs) {
       ctx.fillStyle = "#ffd166";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(wx, -4, 4.5, 0, Math.PI * 2);
+      ctx.arc(wx, -4.5, 4.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(wx, -4);
-      ctx.lineTo(wx + Math.cos(player.wheelAngle) * 4, -4 + Math.sin(player.wheelAngle) * 4);
+      ctx.moveTo(wx, -4.5);
+      ctx.lineTo(wx + Math.cos(player.wheelAngle) * 4, -4.5 + Math.sin(player.wheelAngle) * 4);
       ctx.stroke();
     }
 
-    const crouch = player.ducking ? 20 : 0;
-    const bob = player.grounded ? Math.sin(world.elapsed * 16) * 2 : 0;
+    const crouch = player.ducking ? 22 : 0;
+    const stride = (player.grounded && !player.ducking) ? Math.sin(player.pushPhase) : 0;
+    const bob = (player.grounded && !player.ducking) ? Math.abs(Math.sin(player.pushPhase)) * -3.5 : 0;
+    const hipY = -36 + crouch + bob;
 
-    // Legs
+    // Back leg (subtle push stride when cruising)
+    const backFootX = -8 + (player.boosting ? stride * 7 : stride * 3);
+    const backFootY = -14 + Math.max(0, stride * -3);
     ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 7;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(-7, -12);
-    ctx.lineTo(-10, -28 + crouch * 0.5);
-    ctx.lineTo(-2, -36 + crouch + bob);
-    ctx.moveTo(8, -12);
-    ctx.lineTo(10, -26 + crouch * 0.5);
-    ctx.lineTo(4, -36 + crouch + bob);
+    ctx.moveTo(-4, hipY);
+    ctx.lineTo(-10, (hipY - 14) * 0.5 + 2);
+    ctx.lineTo(backFootX, backFootY);
     ctx.stroke();
 
-    // Fluttering scarf
-    ctx.strokeStyle = "#2de2e6";
-    ctx.lineWidth = 5;
+    // Front leg
+    ctx.strokeStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(5, hipY);
+    ctx.lineTo(12, (hipY - 14) * 0.5 + 2);
+    ctx.lineTo(10, -14);
+    ctx.stroke();
+
+    // Sneakers
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(backFootX - 4, backFootY - 4, 11, 5);
+    ctx.fillRect(6, -18, 11, 5);
+
+    // Flowing scarf
     const wave = Math.sin(world.elapsed * 18) * 6;
+    ctx.strokeStyle = "#22d3ee";
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(-4, -50 + crouch + bob);
-    ctx.quadraticCurveTo(-22, -52 + crouch + wave, -38, -46 + crouch + wave * 1.4);
+    ctx.moveTo(-4, hipY - 16);
+    ctx.quadraticCurveTo(-24, hipY - 20 + wave, -44, hipY - 13 + wave * 1.3);
     ctx.stroke();
 
-    // Torso (jacket)
-    ctx.fillStyle = player.boosting ? "#2de2e6" : "#f8fafc";
+    // Torso (sport jersey with dark outline)
+    const torsoY = hipY - 24;
+    ctx.fillStyle = player.boosting ? "#22d3ee" : "#f8fafc";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-10, -56 + crouch + bob, 22, 24, 6);
+    ctx.roundRect(-11, torsoY, 24, 26, 7);
     ctx.fill();
+    ctx.stroke();
 
-    // Arms
+    // Racing stripe on jersey
+    ctx.fillStyle = "#ff6b4a";
+    ctx.fillRect(-2, torsoY + 2, 6, 22);
+
+    // Arms (dynamic balance pose)
+    const armSwing = stride * 5;
     ctx.strokeStyle = "#ff9f43";
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5.5;
     ctx.beginPath();
-    ctx.moveTo(-6, -50 + crouch + bob);
-    ctx.lineTo(-18, -42 + crouch + bob);
-    ctx.moveTo(8, -50 + crouch + bob);
-    ctx.lineTo(20, -45 + crouch + bob);
+    ctx.moveTo(-6, torsoY + 6);
+    ctx.lineTo(-20, torsoY + 14 + armSwing);
+    ctx.moveTo(10, torsoY + 6);
+    ctx.lineTo(24, torsoY + 10 - armSwing);
     ctx.stroke();
 
-    // Head + helmet
-    const headY = -66 + crouch + bob;
+    // Head + helmet + visor
+    const headY = torsoY - 11;
     ctx.fillStyle = "#fde68a";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(2, headY, 10, 0, Math.PI * 2);
+    ctx.arc(3, headY, 10.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
 
+    // Helmet
     ctx.fillStyle = "#ff6b4a";
     ctx.beginPath();
-    ctx.arc(2, headY - 2, 11, Math.PI, Math.PI * 2);
+    ctx.arc(3, headY - 2, 11.5, Math.PI * 0.95, Math.PI * 2.05);
     ctx.fill();
-    ctx.fillRect(-10, headY - 3, 24, 4);
+    ctx.stroke();
+    ctx.fillRect(-9, headY - 3, 25, 4);
 
-    // Visor sunglasses
+    // Sport visor sunglasses
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(3, headY - 1, 9, 4);
+    ctx.fillRect(4, headY - 1, 10, 4.5);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(6, headY, 4, 2);
 
     ctx.restore();
   }
@@ -1134,6 +1231,8 @@
     }
     if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
       if (!e.repeat) doJump();
+    } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      keys.left = true;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       keys.duck = true;
     } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "ShiftLeft") {
@@ -1146,7 +1245,9 @@
   });
 
   window.addEventListener("keyup", (e) => {
-    if (e.code === "ArrowDown" || e.code === "KeyS") {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      keys.left = false;
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       keys.duck = false;
     } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "ShiftLeft") {
       keys.boost = false;
