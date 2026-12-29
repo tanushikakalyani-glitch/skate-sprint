@@ -503,7 +503,7 @@
 
     world.elapsed += dt;
 
-    // Speed & Boost
+    // Speed & Boost (with smooth acceleration / deceleration)
     const targetSpeed = Math.min(MAX_SPEED, BASE_SPEED + world.elapsed * 9.5);
     player.boosting = keys.boost && player.boost > 2;
     if (player.boosting) {
@@ -521,6 +521,9 @@
           color: "#2de2e6",
         });
       }
+    } else if (keys.left) {
+      player.boost = Math.min(100, player.boost + 14 * dt);
+      world.speed += (Math.max(BASE_SPEED * 0.65, targetSpeed - 140) - world.speed) * Math.min(1, dt * 6);
     } else {
       player.boost = Math.min(100, player.boost + 9 * dt);
       world.speed += (targetSpeed - world.speed) * Math.min(1, dt * 4);
