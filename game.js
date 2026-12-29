@@ -716,6 +716,8 @@
     };
 
     // Obstacles
+    if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.x -= world.speed * dt;
@@ -747,9 +749,28 @@
           w: o.w - 8,
           h: o.h - 6,
         };
-        if (rectOverlap(pBox, oBox)) {
-          triggerGameOver();
-          return;
+        if (player.invuln <= 0 && rectOverlap(pBox, oBox)) {
+          // Collision consequences: reduce speed, knock balance, visual feedback
+          player.invuln = 0.85;
+          world.speed = Math.max(BASE_SPEED * 0.6, world.speed * 0.68);
+          world.combo = 1;
+          world.comboTimer = 0;
+          world.shake = 10;
+          sfx.crash();
+
+          const dir = player.balance === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(player.balance);
+          const knock = o.kind === "cone" ? 42 : o.kind === "barrier" ? 58 : 50;
+          player.balance += dir * knock;
+          player.balanceVel += dir * 65;
+
+          spawnBurst(player.x, player.y - 26, "#ff6b4a", 16, 200);
+          addPopup(player.x, player.y - 82, "HIT! -BALANCE", "#ff6b4a");
+
+          if (Math.abs(player.balance) >= 100) {
+            player.balance = Math.sign(player.balance) * 100;
+            triggerGameOver();
+            return;
+          }
         }
       }
       if (o.x + o.w < -40) {
@@ -1117,6 +1138,9 @@
   function drawSkater() {
     ctx.save();
     ctx.translate(player.x, player.y);
+    if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.48;
+    }
 
     // Ground contact shadow
     if (player.y < GROUND_Y) {
