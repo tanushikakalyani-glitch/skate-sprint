@@ -362,6 +362,11 @@
       return;
     }
     if (state === "gameover") {
+      if (nextLevelBtn && !nextLevelBtn.hidden) {
+        currentLevel = 2;
+      } else if (retryBtn && retryBtn.textContent === "PLAY AGAIN") {
+        currentLevel = 1;
+      }
       startGame();
       return;
     }
@@ -1670,6 +1675,11 @@
     } else if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
     } else if (e.code === "Enter" && (state === "title" || state === "gameover")) {
+      if (state === "gameover" && nextLevelBtn && !nextLevelBtn.hidden) {
+        currentLevel = 2;
+      } else if (state === "gameover" && retryBtn && retryBtn.textContent === "PLAY AGAIN") {
+        currentLevel = 1;
+      }
       startGame();
     }
   });
