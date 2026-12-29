@@ -19,7 +19,10 @@
   const BEST_KEY = "skate_sprint_g0208_best";
 
   // UI elements
+  const levelVal = document.getElementById("levelVal");
   const scoreVal = document.getElementById("scoreVal");
+  const timeVal = document.getElementById("timeVal");
+  const gateVal = document.getElementById("gateVal");
   const distVal = document.getElementById("distVal");
   const speedVal = document.getElementById("speedVal");
   const comboCard = document.getElementById("comboCard");
@@ -180,6 +183,7 @@
       roadOffset: 0,
       shake: 0,
       elapsed: 0,
+      timeLeft: currentLevel === 2 ? 75 : 60,
       // Level 2 simultaneous targets
       gates: currentLevel === 2 ? [200, 400, 600] : [],
       gatesPassed: 0,
@@ -530,7 +534,23 @@
   }
 
   function updateHUD() {
+    if (levelVal) levelVal.textContent = `L${currentLevel}`;
     scoreVal.textContent = Math.floor(world.score);
+    if (timeVal) {
+      const t = Math.max(0, Math.ceil(world.timeLeft));
+      timeVal.textContent = `${t}s`;
+      timeVal.style.color = t <= 10 ? "#ff6b4a" : t <= 20 ? "#ffd166" : "#f1f5f9";
+    }
+    if (gateVal) {
+      if (currentLevel === 2) {
+        gateVal.textContent = `${world.gatesPassed}/${world.gates.length}`;
+        gateVal.style.color = world.gatesPassed >= world.gates.length ? "#34d399" : "#22d3ee";
+      } else {
+        const pct = Math.min(100, Math.round((world.distance / getRaceLength()) * 100));
+        gateVal.textContent = `${pct}%`;
+        gateVal.style.color = "#38bdf8";
+      }
+    }
     distVal.textContent = Math.floor(world.distance) + "m";
     if (speedVal) {
       const kmh = Math.round(world.speed * 0.078);
@@ -598,6 +618,12 @@
     }
 
     world.elapsed += dt;
+    world.timeLeft = Math.max(0, world.timeLeft - dt);
+    if (world.timeLeft <= 0) {
+      addPopup(player.x, player.y - 84, "TIME UP!", "#ff6b4a");
+      triggerGameOver();
+      return;
+    }
 
     // Speed & Boost (progressive racing acceleration + hard speed limits)
     const levelSpeedBonus = currentLevel === 2 ? 90 : 0;
