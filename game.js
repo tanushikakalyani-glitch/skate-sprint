@@ -376,7 +376,7 @@
       return;
     }
 
-    if (roll < 0.5) {
+    if (roll < 0.42) {
       // Cone (low jump)
       obstacles.push({
         kind: "cone",
@@ -385,7 +385,7 @@
         w: 30,
         h: 40,
       });
-    } else if (roll < 0.76) {
+    } else if (roll < 0.64) {
       // Traffic barrier (medium jump)
       obstacles.push({
         kind: "barrier",
@@ -393,6 +393,16 @@
         y: GROUND_Y - 52,
         w: 44,
         h: 52,
+      });
+    } else if (roll < 0.82) {
+      // Launch ramp (skater rides up & launches)
+      obstacles.push({
+        kind: "ramp",
+        x,
+        y: GROUND_Y - 44,
+        w: 88,
+        h: 44,
+        launched: false,
       });
     } else {
       // Overhead sign (duck under)
@@ -709,15 +719,38 @@
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.x -= world.speed * dt;
-      const oBox = {
-        x: o.x + 4,
-        y: o.y + 4,
-        w: o.w - 8,
-        h: o.h - 6,
-      };
-      if (rectOverlap(pBox, oBox)) {
-        triggerGameOver();
-        return;
+      if (o.kind === "ramp") {
+        // Ride up ramp slope and launch cleanly into the air
+        if (
+          !o.launched &&
+          player.x + 12 > o.x &&
+          player.x - 10 < o.x + o.w &&
+          player.y >= o.y &&
+          player.vy >= -40
+        ) {
+          o.launched = true;
+          player.vy = -720;
+          player.grounded = false;
+          player.grinding = false;
+          player.jumpsLeft = 1;
+          player.balanceVel += (Math.random() < 0.5 ? -1 : 1) * 35;
+          sfx.jump(true);
+          spawnBurst(player.x, player.y, "#38bdf8", 12, 160);
+          addPopup(player.x, player.y - 78, "RAMP! +75", "#38bdf8");
+          world.score += 75 * world.combo;
+          bumpCombo(0.3);
+        }
+      } else {
+        const oBox = {
+          x: o.x + 4,
+          y: o.y + 4,
+          w: o.w - 8,
+          h: o.h - 6,
+        };
+        if (rectOverlap(pBox, oBox)) {
+          triggerGameOver();
+          return;
+        }
       }
       if (o.x + o.w < -40) {
         obstacles.splice(i, 1);
@@ -1013,6 +1046,22 @@
         for (let sx = 4; sx < o.w - 6; sx += 14) {
           ctx.fillRect(o.x + sx, o.y, 7, 22);
         }
+      } else if (o.kind === "ramp") {
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y + o.h);
+        ctx.lineTo(o.x + o.w, o.y);
+        ctx.lineTo(o.x + o.w, o.y + o.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y + o.h);
+        ctx.lineTo(o.x + o.w, o.y);
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(o.x + o.w - 14, o.y + 8, 6, o.h - 8);
       } else if (o.kind === "overhead") {
         // Vertical poles going up out of view
         ctx.fillStyle = "#475569";
