@@ -172,6 +172,50 @@ body {
   transition: width 0.08s linear;
 }
 
+.balance-tile {
+  min-width: 122px;
+}
+
+.balance-track {
+  position: relative;
+  width: 102px;
+  height: 10px;
+  margin: 5px 0 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 107, 74, 0.55) 0%,
+    rgba(255, 209, 102, 0.45) 22%,
+    rgba(52, 211, 153, 0.45) 50%,
+    rgba(255, 209, 102, 0.45) 78%,
+    rgba(255, 107, 74, 0.55) 100%
+  );
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.balance-center {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.85);
+  transform: translateX(-50%);
+}
+
+.balance-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 14px;
+  border-radius: 4px;
+  background: #34d399;
+  border: 2px solid #071120;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
+
 .header-actions {
   display: flex;
   gap: 6px;

@@ -20,9 +20,11 @@
   // UI elements
   const scoreVal = document.getElementById("scoreVal");
   const distVal = document.getElementById("distVal");
+  const speedVal = document.getElementById("speedVal");
   const comboCard = document.getElementById("comboCard");
   const comboVal = document.getElementById("comboVal");
   const boostFill = document.getElementById("boostFill");
+  const balanceThumb = document.getElementById("balanceThumb");
   const bestVal = document.getElementById("bestVal");
 
   const titleOverlay = document.getElementById("titleOverlay");
@@ -103,6 +105,8 @@
     left: false,
     duck: false,
     boost: false,
+    leanLeft: false,
+    leanRight: false,
   };
 
   let world = {};
@@ -191,7 +195,9 @@
       coyoteTimer: 0,
       boost: 100,
       boosting: false,
-      // Animation properties
+      // Animation & balance properties
+      balance: 0, // -100 (left) to +100 (right); 0 is centered
+      balanceVel: 0,
       wheelAngle: 0,
       pushPhase: 0,
       tilt: 0,
@@ -449,7 +455,20 @@
   function updateHUD() {
     scoreVal.textContent = Math.floor(world.score);
     distVal.textContent = Math.floor(world.distance) + "m";
+    if (speedVal) {
+      const kmh = Math.round(world.speed * 0.078);
+      speedVal.textContent = `${kmh}`;
+      speedVal.style.color = kmh >= 62 ? "#ff6b4a" : kmh >= 48 ? "#ffd166" : "#f1f5f9";
+    }
     boostFill.style.width = `${Math.max(0, Math.min(100, player.boost))}%`;
+    if (balanceThumb) {
+      const pct = 50 + (player.balance / 100) * 50;
+      balanceThumb.style.left = `${Math.max(0, Math.min(100, pct))}%`;
+      const absB = Math.abs(player.balance);
+      const bColor = absB > 70 ? "#ff6b4a" : absB > 40 ? "#ffd166" : "#34d399";
+      balanceThumb.style.background = bColor;
+      balanceThumb.style.boxShadow = `0 0 8px ${bColor}`;
+    }
     if (world.combo > 1) {
       comboCard.hidden = false;
       comboVal.textContent = `x${world.combo.toFixed(1).replace(/\.0$/, "")}`;
@@ -503,12 +522,14 @@
 
     world.elapsed += dt;
 
-    // Speed & Boost (with smooth acceleration / deceleration)
-    const targetSpeed = Math.min(MAX_SPEED, BASE_SPEED + world.elapsed * 9.5);
+    // Speed & Boost (progressive racing acceleration + hard speed limits)
+    const cruiseLimit = Math.min(MAX_SPEED, BASE_SPEED + world.elapsed * 12.5 + world.distance * 0.18);
+    const hardLimit = MAX_SPEED + BOOST_BONUS;
     player.boosting = keys.boost && player.boost > 2;
     if (player.boosting) {
       player.boost = Math.max(0, player.boost - 34 * dt);
-      world.speed += (targetSpeed + BOOST_BONUS - world.speed) * Math.min(1, dt * 8);
+      const boostTarget = Math.min(hardLimit, cruiseLimit + BOOST_BONUS);
+      world.speed += (boostTarget - world.speed) * Math.min(1, dt * 8.5);
       if (Math.random() < 0.65) {
         particles.push({
           x: player.x - 24,
@@ -523,11 +544,12 @@
       }
     } else if (keys.left) {
       player.boost = Math.min(100, player.boost + 14 * dt);
-      world.speed += (Math.max(BASE_SPEED * 0.65, targetSpeed - 140) - world.speed) * Math.min(1, dt * 6);
+      world.speed += (Math.max(BASE_SPEED * 0.65, cruiseLimit - 150) - world.speed) * Math.min(1, dt * 6);
     } else {
       player.boost = Math.min(100, player.boost + 9 * dt);
-      world.speed += (targetSpeed - world.speed) * Math.min(1, dt * 4);
+      world.speed += (cruiseLimit - world.speed) * Math.min(1, dt * 4);
     }
+    world.speed = Math.max(BASE_SPEED * 0.6, Math.min(hardLimit, world.speed));
 
     const kmh = world.speed * 0.078;
     if (kmh > world.topSpeedKmh) world.topSpeedKmh = kmh;
@@ -574,7 +596,38 @@
 
     player.wheelAngle += world.speed * 0.048 * dt;
     player.pushPhase += (world.speed * 0.018) * dt;
-    const targetTilt = player.grinding ? -0.06 : player.boosting ? 0.14 : player.ducking ? 0.08 : 0;
+
+    // Balance mechanic: speed, boost, grinding & movement sway balance; Q/E corrects it
+    const speedFactor = (world.speed - BASE_SPEED * 0.65) / (MAX_SPEED - BASE_SPEED * 0.65);
+    const swayStrength = 18 + Math.max(0, speedFactor) * 44 + (player.boosting ? 28 : 0) + (player.grinding ? 36 : 0);
+    const swayWave = Math.sin(world.elapsed * (player.grinding ? 5.2 : 2.6)) * swayStrength;
+    player.balanceVel += swayWave * dt * 0.65;
+
+    // Movement slightly nudges balance
+    if (moveDir !== 0) player.balanceVel += moveDir * 32 * dt;
+
+    // Player balance correction with Q (lean left) / E (lean right)
+    const correctInput = (keys.leanRight ? 1 : 0) - (keys.leanLeft ? 1 : 0);
+    if (correctInput !== 0) {
+      player.balanceVel += correctInput * 240 * dt;
+    } else {
+      // Gentle natural damping when not boosting/grinding
+      player.balanceVel -= player.balance * (player.grinding ? 0.25 : 0.7) * dt;
+    }
+
+    player.balanceVel *= Math.pow(0.28, dt);
+    player.balance += player.balanceVel * dt;
+
+    if (Math.abs(player.balance) >= 100) {
+      player.balance = Math.sign(player.balance) * 100;
+      addPopup(player.x, player.y - 84, "LOST BALANCE!", "#ff6b4a");
+      triggerGameOver();
+      return;
+    }
+
+    const baseTilt = player.grinding ? -0.06 : player.boosting ? 0.14 : player.ducking ? 0.08 : 0;
+    const balanceTilt = (player.balance / 100) * 0.28;
+    const targetTilt = baseTilt + balanceTilt;
     player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
 
     // Rail landing & grinding
@@ -1240,6 +1293,10 @@
       keys.duck = true;
     } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "ShiftLeft") {
       keys.boost = true;
+    } else if (e.code === "KeyQ") {
+      keys.leanLeft = true;
+    } else if (e.code === "KeyE") {
+      keys.leanRight = true;
     } else if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
     } else if (e.code === "Enter" && (state === "title" || state === "gameover")) {
@@ -1252,6 +1309,10 @@
       keys.left = false;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       keys.duck = false;
+    } else if (e.code === "KeyQ") {
+      keys.leanLeft = false;
+    } else if (e.code === "KeyE") {
+      keys.leanRight = false;
     } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "ShiftLeft") {
       keys.boost = false;
     }
